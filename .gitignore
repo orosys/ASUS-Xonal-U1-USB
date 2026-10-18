@@ -1,0 +1,8 @@
+/build/
+/diagnostics/
+/windows/build-*/
+/windows/dist/
+
+.DS_Store
+__pycache__/
+*.pyc

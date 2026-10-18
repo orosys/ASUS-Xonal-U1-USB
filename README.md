@@ -1,0 +1,139 @@
+# ASUS Xonar U1 USB Controls
+
+**v0.0.1 · 실험적 버전** — [릴리스 및 다운로드](https://github.com/orosys/ASUS-Xonal-U1-USB/releases/tag/v0.0.1) · [배포 고지](RELEASE_NOTES.md) · [보안 및 서명 상태](SECURITY.md)
+
+ASUS Xonar U1 USB Audio Station의 다이얼·클릭·LED를 **macOS와 Windows 11**에서 사용하기 위한 제어 프로그램입니다.
+
+오디오 재생·녹음은 운영체제의 기본 USB 오디오 드라이버가 담당합니다. 이 프로젝트는 Xonar의 비표준 HID 입력을 활성화하고 현재 기본 출력의 볼륨·음소거와 연결하는 백그라운드 프로그램입니다. ASUS 공식 드라이버나 커널 드라이버는 아닙니다.
+
+## 설치 파일
+
+설치 패키지는 저장소 루트에 있습니다.
+
+| 운영체제 | 설치 파일 | 설치 방법 |
+| --- | --- | --- |
+| macOS | [XonarU1-macOS.zip](XonarU1-macOS.zip) | 압축 해제 후 `Install.command` 실행 |
+| Windows 11 | [XonarU1-Windows11.zip](XonarU1-Windows11.zip) | ZIP 전체 압축 해제 후 `install.cmd` 실행 |
+
+Mac은 Apple Silicon·Intel Universal 실행 파일이며 macOS 14 이상을 대상으로 합니다. 패키지 설치에 Xcode·Python·관리자 권한은 필요하지 않습니다. Windows는 x64·ARM64 실행 파일을 포함하며 설치기가 PC에 맞춰 선택합니다. 별도 .NET이나 관리자 권한이 필요하지 않습니다.
+
+두 패키지는 Developer ID 공증 또는 Windows 코드 서명을 하지 않았으므로 OS·조직 정책에 따라 실행이 제한될 수 있습니다.
+
+## 기능
+
+- **다이얼 회전:** 현재 기본 출력의 볼륨을 조절합니다. 다른 스피커·헤드폰을 기본 출력으로 선택해도 따라갑니다.
+- **짧게 클릭:** 현재 기본 출력의 음소거·해제를 전환합니다.
+- **세밀한 조절:** 기본적으로 회전 상태 전환마다 1dB씩 조절합니다. 작은 비율 증가가 반올림되어 느린 회전이 무시되던 문제를 피합니다. 장치 지원에 따라 비율 또는 OS 단계 제어로 대체합니다.
+- **하단 토스트:** 볼륨 퍼센트·출력 이름·음소거 상태를 표시합니다. 연속 조작 시 갱신하고 마지막 조작 후 **2.2초** 뒤 닫습니다. 포커스를 빼앗지 않습니다.
+- **LED:** 평상시 파랑, 현재 기본 출력이 음소거되면 빨강으로 표시합니다. OS에서 음소거하거나 출력을 전환해도 동기화합니다.
+- **자동 실행:** 현재 사용자 계정으로 로그인하면 시작하고 USB 재연결을 감지해 다시 초기화합니다.
+
+LED는 파랑·빨강 두 채널을 제어합니다. 임의 RGB 색상 지정, Dolby 효과, ASUS 효과 패널, 길게 클릭의 별도 기능은 구현하지 않았습니다.
+
+## macOS 사용
+
+`Install.command`로 설치하면 현재 출력 장치와 볼륨을 변경하지 않고 자동 실행 서비스를 등록합니다. 재부팅 후 로그인하면 시작하며 로그인 전에는 동작하지 않습니다. USB 재연결 시 약 10초 안에 다시 시도합니다.
+
+설치 위치:
+
+```text
+~/Library/Application Support/Xonar U1/xonar
+~/Library/LaunchAgents/local.xonar-u1.controls.plist
+```
+
+제거하려면 패키지의 `Uninstall.command`를 실행하세요. macOS 기본 오디오 드라이버와 현재 출력 설정은 유지됩니다.
+
+소스 폴더의 `Xonar U1.command`는 개발용 도구입니다. 패키지 설치 파일과 달리 Xonar를 기본 출력으로 지정하고 볼륨을 25%로 설정합니다.
+
+## Windows 11 사용
+
+ZIP 전체를 압축 해제하고 `install.cmd`를 실행하세요. Windows 설정 → 시스템 → 소리에서 사용할 기본 출력을 선택하면 됩니다.
+
+```text
+설치: %LOCALAPPDATA%\Programs\Xonar U1 Controls\XonarU1Controls.exe
+자동 실행: HKCU\Software\Microsoft\Windows\CurrentVersion\Run 의 XonarU1Controls 항목
+로그: %LOCALAPPDATA%\Xonar U1\controls.log
+```
+
+트레이 아이콘 우클릭으로 현재 볼륨을 표시하거나 종료합니다. 종료 후에는 시작 메뉴의 `Xonar U1 Controls`로 다시 실행할 수 있습니다. 다음 로그인 때도 자동 시작합니다.
+
+제거는 패키지의 `uninstall.cmd`를 실행하세요. 기존 오디오 드라이버와 진단 로그는 유지합니다. 기존 ASUS 드라이버가 기본 오디오 인식을 방해한다면 이 프로그램만으로 해결할 수 없으며 설치기가 강제로 드라이버를 교체하지 않습니다.
+
+자세한 내용은 [Windows 설명서](windows/README-Windows.md)를 참고하세요.
+
+## 호환 범위와 검증 상태
+
+| 항목 | 상태 |
+| --- | --- |
+| Xonar U1 `0b05:1743` | Mac에 연결된 실제 장치에서 프로토콜 확인 |
+| Xonar U1 `0b05:1739` | 지원 ID 포함, 해당 리비전 실물 미검증 |
+| macOS 26.6.2 / Apple Silicon | 실제 재생 청취, 다이얼 양방향·클릭 음소거 사용자 확인 |
+| Xonar·Audioengine 2+ 출력 전환 | 느린 개별 증가·감소 및 음소거 통합 테스트 통과 |
+| Mac 토스트 | 표시·갱신·자동 숨김·포커스 테스트 통과 |
+| Mac LED | 사용자 동작 확인 |
+| Intel Mac | Universal 빌드 포함, 실기기 미검증 |
+| Windows 11 x64·ARM64 | 빌드·링크 및 HID 프로토콜 테스트 통과, **Windows 실기기 미검증** |
+
+Mac에서 장치는 `USB Advanced Audio Device`라는 이름으로 표시됩니다. USB 디스크립터상 입·출력은 16비트 스테레오 PCM, 8/16/44.1/48 kHz입니다. 녹음과 광출력의 실제 신호는 아직 검증하지 않았습니다.
+
+한 번에 하나의 Xonar U1을 연결하세요. macOS의 고정 음량 HDMI/DisplayPort처럼 음량·음소거 제어가 없는 출력에는 별도 소프트웨어 볼륨을 구현하지 않았습니다. 독점 모드나 앱 자체 음량 설정에 따라 재생 앱이 기본 출력 음량을 따르지 않을 수 있습니다.
+
+## 소스 빌드와 테스트
+
+### macOS
+
+Xcode 또는 Command Line Tools가 필요합니다.
+
+```sh
+make
+make check                 # 디코더, 장치 조회, 2초 무음 출력
+make check-toast           # 오디오 설정을 바꾸지 않는 UI 테스트
+make check-routing         # Xonar·Audioengine 실물 출력 전환 테스트
+```
+
+`check-routing`은 서비스를 잠깐 정지하고 출력·음량·음소거를 변경해 검사한 뒤 설정과 서비스를 복원합니다. 느린 회전은 300ms 간격의 개별 입력으로 검사합니다.
+
+```sh
+python3 scripts/controls-service.py install
+python3 scripts/controls-service.py status
+python3 scripts/controls-service.py uninstall
+./build/xonar status
+./build/xonar tone          # Xonar에 작은 테스트음 재생
+./build/xonar volume 25     # Xonar 자체 볼륨 설정
+./build/xonar mute off
+./build/xonar toast-preview
+```
+
+`./build/xonar digital on|off`는 전용 USB 명령을 사용하는 **실험적 광출력 스위치**입니다. 물리적 광 신호는 미검증이며 재연결 후 설정 유지를 보장하지 않습니다.
+
+### Windows
+
+Visual Studio의 C++ 데스크톱 개발 도구, Windows SDK, CMake를 설치한 개발자 PowerShell에서:
+
+```powershell
+.\windows\scripts\build.ps1 -Architecture x64
+.\windows\scripts\build.ps1 -Architecture ARM64
+```
+
+완성 EXE는 `windows/dist`에 생성됩니다. 배포 ZIP에도 빌드 소스와 라이선스가 포함됩니다.
+
+플랫폼 독립 HID 테스트:
+
+```sh
+c++ -std=c++17 windows/tests/protocol.cpp -o test-protocol
+./test-protocol
+```
+
+## 라이선스 및 참고 자료
+
+**GPL-3.0-or-later**. [LICENSE](LICENSE)에 전체 라이선스가 있습니다.
+
+Windows 실행 파일에 포함된 정적 런타임의 별도 라이선스·저작권 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)와 `third_party/licenses/`에 있습니다. 이 고지는 설치 패키지에도 포함됩니다.
+
+Xonar HID 활성화·Gray-code 회전·버튼·LED 프로토콜은 [xonard / asus-xonar-u1-utils](https://github.com/giuse/asus-xonar-u1-utils)에 기반합니다. Copyright 2012–2013 Alessandro Pignotti, 2015 edits Giuseppe Cuccu. macOS·Windows 이식 및 수정: 2026-10-18.
+
+- [Linux ALSA Xonar U1/U3 mixer quirks](https://github.com/torvalds/linux/blob/v6.6/sound/usb/mixer_quirks.c): USB ID 및 광출력 명령 참고.
+- [Microsoft USB Audio 기본 드라이버](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/usb-audio-class-system-driver--usbaudio-sys-)
+- [Microsoft IAudioEndpointVolume](https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nn-endpointvolume-iaudioendpointvolume)
+
+ASUS와 무관한 커뮤니티 프로젝트입니다.
