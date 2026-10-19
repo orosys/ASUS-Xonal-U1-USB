@@ -28,3 +28,6 @@ build/test-toast: tests/toast.m Sources/xonar.m Sources/dial.h Sources/VolumeToa
 check-toast: build/test-toast
 	mkdir -p diagnostics
 	./build/test-toast
+build/jack-probe: tests/jack-probe.m Sources/xonar.m Sources/dial.h Sources/VolumeToast.h
+	mkdir -p build
+	$(CC) $(CFLAGS) tests/jack-probe.m $(FRAMEWORKS) -o $@

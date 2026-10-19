@@ -1,8 +1,9 @@
 # Security and distribution status
 
-v0.0.1 is experimental. Windows binaries are cross-built and have not yet been
-tested on a Windows 11 machine with this device. See `RELEASE_NOTES.md` for the
-exact validation scope and unsupported features.
+v0.0.1 is experimental. Windows binaries are cross-built. On 2026-10-19 the user
+reported that all existing features work on their Windows 11 PC with this device.
+This is not validation of every Windows build or both CPU architectures. The
+`RELEASE_NOTES.md` records both the initial scope and this later user report.
 
 macOS packages are not Developer ID signed or notarized. Windows executables are
 not code signed. The installers do not disable Gatekeeper, SmartScreen, Smart App

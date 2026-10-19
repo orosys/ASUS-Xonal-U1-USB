@@ -30,6 +30,8 @@ Mac은 Apple Silicon·Intel Universal 실행 파일이며 macOS 14 이상을 대
 
 LED는 파랑·빨강 두 채널을 제어합니다. 임의 RGB 색상 지정, Dolby 효과, ASUS 효과 패널, 길게 클릭의 별도 기능은 구현하지 않았습니다.
 
+이어폰 잭 삽입·제거에 따른 자동 출력 전환도 현재 제공하지 않습니다. 2026-10-19 실제 U1에서 표준 API·HID 이벤트·상태 직접 읽기로 삽입 신호를 찾지 못했습니다. [조사 결과와 재현 방법](docs/jack-detection-investigation.md)을 참고하세요.
+
 ## macOS 사용
 
 `Install.command`로 설치하면 현재 출력 장치와 볼륨을 변경하지 않고 자동 실행 서비스를 등록합니다. 재부팅 후 로그인하면 시작하며 로그인 전에는 동작하지 않습니다. USB 재연결 시 약 10초 안에 다시 시도합니다.
@@ -72,7 +74,8 @@ ZIP 전체를 압축 해제하고 `install.cmd`를 실행하세요. Windows 설�
 | Mac 토스트 | 표시·갱신·자동 숨김·포커스 테스트 통과 |
 | Mac LED | 사용자 동작 확인 |
 | Intel Mac | Universal 빌드 포함, 실기기 미검증 |
-| Windows 11 x64·ARM64 | 빌드·링크 및 HID 프로토콜 테스트 통과, **Windows 실기기 미검증** |
+| Windows 11 x64·ARM64 | 두 아키텍처 빌드·링크 및 HID 프로토콜 테스트 통과 |
+| Windows 11 사용자 보유 PC | 2026-10-19 사용자 보고로 기존 기능 전체 정상 동작 확인. 모든 Windows 빌드·아키텍처 조합을 검증한 것은 아님 |
 
 Mac에서 장치는 `USB Advanced Audio Device`라는 이름으로 표시됩니다. USB 디스크립터상 입·출력은 16비트 스테레오 PCM, 8/16/44.1/48 kHz입니다. 녹음과 광출력의 실제 신호는 아직 검증하지 않았습니다.
 
