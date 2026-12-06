@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Package prebuilt macOS Universal and Windows x64/ARM64 binaries at repo root."""
 from pathlib import Path
+import argparse
 import hashlib
 import zipfile
 
 root = Path(__file__).resolve().parent.parent
+parser = argparse.ArgumentParser()
+parser.add_argument('--platform', choices=('all', 'mac', 'windows'), default='all')
+parser.add_argument('--output-dir', type=Path, default=root)
+args = parser.parse_args()
+args.output_dir.mkdir(parents=True, exist_ok=True)
 notices = ('VERSION', 'THIRD_PARTY_NOTICES.md', 'RELEASE_NOTES.md', 'SECURITY.md')
 
 def add(archive, source, name, executable=False):
@@ -25,50 +31,53 @@ def add_notices(archive, prefix):
         if source.is_file():
             add(archive, source, prefix + source.relative_to(root).as_posix())
 
-mac = root / 'XonarU1-macOS.zip'
-with zipfile.ZipFile(mac, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-    prefix = 'XonarU1-macOS/'
-    add(archive, root / 'build/xonar-universal', prefix + 'xonar', True)
-    for name in ('Install.command', 'Uninstall.command', 'README-Mac.txt'):
-        add(archive, root / 'scripts/macos-release' / name, prefix + name, name.endswith('.command'))
-    add(archive, root / 'LICENSE', prefix + 'LICENSE')
-    add_notices(archive, prefix)
-    add_notices(archive, prefix + 'Source/')
-    for name in ('LICENSE', 'Makefile', 'README.md', '.gitignore'):
-        add(archive, root / name, prefix + 'Source/' + name)
-    for folder in ('Sources', 'tests', 'scripts'):
-        for source in sorted((root / folder).rglob('*')):
-            if source.is_file() and source.suffix in ('.m', '.h', '.c', '.py', '.command', '.txt'):
-                add(archive, source, prefix + 'Source/' + source.relative_to(root).as_posix(), source.suffix == '.command')
+mac = args.output_dir / 'XonarU1-macOS.zip'
+if args.platform in ('all', 'mac'):
+    with zipfile.ZipFile(mac, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        prefix = 'XonarU1-macOS/'
+        add(archive, root / 'build/xonar-universal', prefix + 'xonar', True)
+        add(archive, root / 'Sources/Info.plist', prefix + 'XonarInfo.plist')
+        for name in ('Install.command', 'Uninstall.command', 'README-Mac.txt'):
+            add(archive, root / 'scripts/macos-release' / name, prefix + name, name.endswith('.command'))
+        add(archive, root / 'LICENSE', prefix + 'LICENSE')
+        add_notices(archive, prefix)
+        add_notices(archive, prefix + 'Source/')
+        for name in ('LICENSE', 'Makefile', 'README.md', '.gitignore'):
+            add(archive, root / name, prefix + 'Source/' + name)
+        for folder in ('Sources', 'tests', 'scripts'):
+            for source in sorted((root / folder).rglob('*')):
+                if source.is_file() and source.suffix in ('.m', '.h', '.c', '.py', '.command', '.txt', '.plist'):
+                    add(archive, source, prefix + 'Source/' + source.relative_to(root).as_posix(), source.suffix == '.command')
 
-win = root / 'XonarU1-Windows11.zip'
-with zipfile.ZipFile(win, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-    hashes = []
-    for arch in ('x64', 'arm64'):
-        binary = root / 'windows/dist' / f'XonarU1Controls-{arch}.exe'
-        add(archive, binary, binary.name)
-        hashes.append(f'{hashlib.sha256(binary.read_bytes()).hexdigest()}  {binary.name}\n')
-    archive.writestr('SHA256SUMS.txt', ''.join(hashes))
-    add(archive, root / 'LICENSE', 'LICENSE')
-    add_notices(archive, '')
-    add_notices(archive, 'Source/')
-    add(archive, root / 'windows/README-Windows.md', 'README-Windows.md')
-    for name in ('install.ps1', 'uninstall.ps1', 'install.cmd', 'uninstall.cmd'):
-        add(archive, root / 'windows/scripts' / name, name)
-    for folder in ('src', 'scripts', 'tests'):
-        for source in sorted((root / 'windows' / folder).rglob('*')):
-            if source.is_file():
-                add(archive, source, 'Source/windows/' + source.relative_to(root / 'windows').as_posix())
-    for name in ('CMakeLists.txt', 'README-Windows.md'):
-        add(archive, root / 'windows' / name, 'Source/windows/' + name)
-    add(archive, root / 'Sources/dial.h', 'Source/Sources/dial.h')
-    add(archive, root / 'LICENSE', 'Source/LICENSE')
+win = args.output_dir / 'XonarU1-Windows11.zip'
+if args.platform in ('all', 'windows'):
+    with zipfile.ZipFile(win, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        hashes = []
+        for arch in ('x64', 'arm64'):
+            binary = root / 'windows/dist' / f'XonarU1Controls-{arch}.exe'
+            add(archive, binary, binary.name)
+            hashes.append(f'{hashlib.sha256(binary.read_bytes()).hexdigest()}  {binary.name}\n')
+        archive.writestr('SHA256SUMS.txt', ''.join(hashes))
+        add(archive, root / 'LICENSE', 'LICENSE')
+        add_notices(archive, '')
+        add_notices(archive, 'Source/')
+        add(archive, root / 'windows/README-Windows.md', 'README-Windows.md')
+        for name in ('install.ps1', 'uninstall.ps1', 'install.cmd', 'uninstall.cmd'):
+            add(archive, root / 'windows/scripts' / name, name)
+        for folder in ('src', 'scripts', 'tests'):
+            for source in sorted((root / 'windows' / folder).rglob('*')):
+                if source.is_file():
+                    add(archive, source, 'Source/windows/' + source.relative_to(root / 'windows').as_posix())
+        for name in ('CMakeLists.txt', 'README-Windows.md'):
+            add(archive, root / 'windows' / name, 'Source/windows/' + name)
+        add(archive, root / 'Sources/dial.h', 'Source/Sources/dial.h')
+        add(archive, root / 'LICENSE', 'Source/LICENSE')
 
 checksums = []
-for package in (mac, win):
+for package in ([mac] if args.platform == 'mac' else [win] if args.platform == 'windows' else [mac, win]):
     with zipfile.ZipFile(package) as archive:
         assert archive.testzip() is None
         assert len(archive.namelist()) == len(set(archive.namelist()))
     checksums.append(f'{hashlib.sha256(package.read_bytes()).hexdigest()}  {package.name}\n')
     print(f'{package.name}: {package.stat().st_size:,} bytes, verified')
-(root / 'SHA256SUMS.txt').write_text(''.join(checksums))
+(args.output_dir / 'SHA256SUMS.txt').write_text(''.join(checksums))

@@ -30,3 +30,13 @@ GPL-3.0-or-later. LICENSE와 Source에 라이선스 및 전체 빌드 소스가 
 프로토콜 출처: https://github.com/giuse/asus-xonar-u1-utils
 Copyright 2012–2013 Alessandro Pignotti, 2015 edits Giuseppe Cuccu.
 macOS 이식/변경: 2026-10-18.
+
+macOS 추가 감쇠 (2026-12-05 개발 수정)
+- U1 이어폰 출력에 -24dB 추가 감쇠 옵션 (기본 꺼짐). 다른 출력은 영향받지 않습니다.
+- macOS 14.2 이상에서 시스템 오디오 녹음 권한을 허용해야 합니다.
+- 오디오는 메모리에서 감쇠 후 재생하며 저장/전송하지 않습니다.
+- 적용 중 다이얼 토스트에 이어폰 -24 dB가 표시됩니다.
+- 권한 거부/서비스 종료 시 추가 감쇠는 적용되지 않습니다.
+- 로그: ~/Library/Application Support/Xonar U1/controls.log
+- 조정: "$HOME/Library/Application Support/Xonar U1/xonar" headphone-gain -36
+- 0은 추가 감쇠 끄기, -24는 권장 시작값, -36은 더 작은 소리입니다.

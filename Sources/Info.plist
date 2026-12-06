@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>local.xonar-u1.controls</string>
+	<key>CFBundleName</key>
+	<string>Xonar U1 Controls</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>U1 이어폰 소리를 더 작게 조절하기 위해 U1으로 재생되는 오디오를 기기 내부에서 감쇠합니다. 오디오는 저장하거나 전송하지 않습니다.</string>
+	<key>CFBundleExecutable</key>
+	<string>xonar</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.0.2</string>
+	<key>LSUIElement</key>
+	<true/>
+</dict>
+</plist>

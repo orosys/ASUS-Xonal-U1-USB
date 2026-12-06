@@ -10,6 +10,14 @@ Copyright 2012–2013 Alessandro Pignotti; edits in 2015 by Giuseppe Cuccu.
 The macOS and Windows ports and modifications are dated 2026-10-18.
 Original notices are retained in the relevant source files.
 
+## Core Audio tap design reference
+
+The macOS U1 attenuation implementation in `Sources/HeadphoneGain.h` uses the
+single-clock device-scoped tap/aggregate architecture described by
+[CoreAudioTapKit](https://github.com/CJStanfield/CoreAudioTapKit), copyright
+2026 Cole Stanfield (MIT). Its license is included in
+`third_party/licenses/CoreAudioTapKit-LICENSE.txt`. The Swift library is not bundled.
+
 ## Windows runtime components
 
 The distributed Windows executables were built using

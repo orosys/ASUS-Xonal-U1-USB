@@ -75,7 +75,10 @@
     UInt32 muted=0; n=sizeof(muted);
     a=addr(kAudioDevicePropertyMute,kAudioObjectPropertyScopeOutput,0);
     AudioObjectGetPropertyData(self.target,&a,0,NULL,&n,&muted);
-    [self showVolume:volume muted:muted name:stringProperty(self.target,kAudioObjectPropertyName)];
+    NSString *name=stringProperty(self.target,kAudioObjectPropertyName);
+    if(atomic_load(&headphoneActiveDevice)==self.target)
+        name=[name stringByAppendingFormat:@" · 이어폰 %+.0f dB",atomic_load(&headphoneAppliedDB)];
+    [self showVolume:volume muted:muted name:name];
 }
 - (void)showVolume:(Float32)volume muted:(BOOL)muted name:(NSString *)name {
     volume=fmaxf(0,fminf(1,volume));

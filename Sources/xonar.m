@@ -16,6 +16,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include "dial.h"
+#include "VolumeSteps.h"
 
 static void check(OSStatus s, const char *operation) {
     if (s) { fprintf(stderr, "%s: error %d (0x%08x)\n", operation, (int)s, (unsigned)s); exit(1); }
@@ -29,6 +30,7 @@ static NSString *stringProperty(AudioObjectID d, UInt32 selector) {
     if (AudioObjectGetPropertyData(d, &a, 0, NULL, &n, &value)) return @"";
     return CFBridgingRelease(value);
 }
+#include "HeadphoneGain.h"
 #include "VolumeToast.h"
 static UInt32 channels(AudioDeviceID d, UInt32 scope) {
     AudioObjectPropertyAddress a = addr(kAudioDevicePropertyStreamConfiguration, scope, 0);
@@ -153,7 +155,7 @@ static void describe(io_service_t s) {
     } else fprintf(stderr, "Descriptor read: 0x%08x\n", result);
     (*dev)->Release(dev);
 }
-typedef struct { XonarDial dial; BOOL control; unsigned reports; int pendingSteps; BOOL pendingClick; IOHIDDeviceRef hid; int ledMuted; CFAbsoluteTime ledPoll; } DialState;
+typedef struct { XonarDial dial; BOOL control; unsigned reports; int pendingSteps; BOOL pendingClick; AudioDeviceID audio; IOHIDDeviceRef hid; int ledMuted; CFAbsoluteTime ledPoll; } DialState;
 static IOReturn ledReport(IOHIDDeviceRef device,uint8_t command,uint8_t length,uint8_t value,uint8_t period) {
     uint8_t report[16]={command,length,value,period};
     return IOHIDDeviceSetReport(device,kIOHIDReportTypeOutput,0,report,sizeof(report));
@@ -179,6 +181,8 @@ static void syncLED(DialState *state) {
     else fprintf(stderr,"Xonar LED configuration: 0x%08x\n",result);
 }
 static BOOL adjustDecibels(AudioDeviceID device, int steps) {
+    static struct { AudioDeviceID device; UInt32 element; XonarVolumeSteps steps; } cache[16];
+    static unsigned nextCache;
     // Scalar ranges are nonlinear and can have very coarse hardware steps.
     // A 4% increase can round DOWN to the existing value on Audioengine 2+.
     // Native 1 dB increments avoid that directional dead zone and preserve balance.
@@ -202,20 +206,30 @@ static BOOL adjustDecibels(AudioDeviceID device, int steps) {
         if (!AudioObjectHasProperty(device,&a) || AudioObjectIsPropertySettable(device,&a,&writable) || !writable ||
             AudioObjectGetPropertyData(device,&a,0,NULL,&n,&values[i])) return NO;
         a.mSelector=kAudioDevicePropertyVolumeRangeDecibels; n=sizeof(ranges[i]);
-        if (AudioObjectGetPropertyData(device,&a,0,NULL,&n,&ranges[i]) || !isfinite(ranges[i].mMinimum) || !isfinite(ranges[i].mMaximum)) return NO;
+        if (AudioObjectGetPropertyData(device,&a,0,NULL,&n,&ranges[i]) || !isfinite(ranges[i].mMinimum) || !isfinite(ranges[i].mMaximum) || ranges[i].mMinimum>ranges[i].mMaximum) return NO;
     }
+    BOOL succeeded=YES;
     for (UInt32 i=0; i<count; ++i) {
-        float current=isfinite(values[i]) ? values[i] : (float)ranges[i].mMinimum;
-        values[i]=fmaxf((float)ranges[i].mMinimum,fminf((float)ranges[i].mMaximum,current+steps));
+        unsigned slot=0;
+        for (; slot<16; ++slot) if(cache[slot].device==device && cache[slot].element==elements[i])break;
+        if(slot==16){slot=nextCache++%16;memset(&cache[slot],0,sizeof(cache[slot]));cache[slot].device=device;cache[slot].element=elements[i];}
+        float requested=xonarVolumeNext(&cache[slot].steps,values[i],(float)ranges[i].mMinimum,(float)ranges[i].mMaximum,(float)steps);
+        values[i]=requested;
         a=addr(kAudioDevicePropertyVolumeDecibels,kAudioObjectPropertyScopeOutput,elements[i]);
         OSStatus status=AudioObjectSetPropertyData(device,&a,0,NULL,sizeof(values[i]),&values[i]);
-        if (status) fprintf(stderr,"Dial dB write on output %u element %u: %d\n",device,elements[i],status);
+        if (status) {
+            fprintf(stderr,"Dial dB write on output %u element %u: %d\n",device,elements[i],status);
+            cache[slot].steps.valid=false;succeeded=NO;
+        } else {
+            Float32 actual=0;UInt32 n=sizeof(actual);
+            if(!AudioObjectGetPropertyData(device,&a,0,NULL,&n,&actual))xonarVolumeCommit(&cache[slot].steps,actual);
+        }
     }
-    return YES;
+    return succeeded;
 }
 // The dial controls the current default output, including after a live switch.
-// Keep this hot path to one read and one write per control; diagnostic commands
-// retain their explicit readback checks. Never touch input/microphone controls.
+// Read back hardware dB writes so quantized steps can accumulate correctly.
+// Never touch input/microphone controls.
 static void applyDial(XonarDialEvent event) {
     static AudioDeviceID volumeTarget = 0;
     static Float32 desiredVolume = 0, observedVolume = -1;
@@ -282,6 +296,8 @@ static void flushDial(CFRunLoopTimerRef timer, void *context) {
     state->pendingSteps = 0; state->pendingClick = NO;
     applyDial(event);
     syncLED(state);
+    // Device identity comes from the USB location, never from a generic name.
+    syncHeadphoneGain(state->audio);
 }
 static void hidRemoved(void *context, IOReturn result, void *sender, IOHIDDeviceRef device) {
     (void)context; (void)result; (void)sender; (void)device;
@@ -299,7 +315,8 @@ static void monitorHID(io_service_t usb, BOOL control) {
     NSString *lockPath = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/local.xonar-u1.controls.lock"];
     int lock = open(lockPath.fileSystemRepresentation, O_CREAT | O_RDWR | O_NOFOLLOW, 0600);
     if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) { fprintf(stderr, "Another Xonar HID monitor/controller is running, or lock unavailable.\n"); exit(1); }
-    DialState state = {.dial={.position=-1}, .control=control, .ledMuted=-1};
+    if(control)fprintf(stderr,"Xonar controls pid %d: U1 extra gain configured %.0f dB\n",getpid(),headphoneDecibels());
+    DialState state = {.dial={.position=-1}, .control=control, .audio=control ? findAudio(usb,kAudioObjectPropertyScopeOutput,NO) : 0, .ledMuted=-1};
     IOHIDManagerRef manager = IOHIDManagerCreate(kCFAllocatorDefault, 0);
     NSDictionary *match = @{@kIOHIDVendorIDKey: @(number(usb, CFSTR("idVendor"))), @kIOHIDProductIDKey: @(number(usb, CFSTR("idProduct"))), @kIOHIDLocationIDKey: @(number(usb, CFSTR("locationID")))};
     IOHIDManagerSetDeviceMatching(manager, (__bridge CFDictionaryRef)match);
@@ -328,6 +345,7 @@ static void monitorHID(io_service_t usb, BOOL control) {
     if (control) [NSApp run];
     else CFRunLoopRunInMode(kCFRunLoopDefaultMode, 60, false);
     printf("Received %u Xonar reports.\n", state.reports);
+    dispatch_async(headphoneQueue(),^{stopHeadphoneGain();});
     IOHIDManagerClose(manager, 0);
     CFRunLoopTimerInvalidate(timer); CFRelease(timer);
     IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode);
@@ -400,6 +418,7 @@ static void usage(void) {
          "  xonar mute on|off        Set and verify output mute\n"
          "  xonar hid-monitor        Log dial/button HID reports for 60 seconds\n"
          "  xonar controls           Enable dial volume and click mute until stopped\n"
+         "  xonar headphone-gain -60..0  U1 extra attenuation (0 disables; try -24 dB)\n"
          "  xonar toast-preview      Show current output status without changing audio\n"
          "  xonar digital on|off     Experimental Xonar S/PDIF switch");
 }
@@ -424,6 +443,13 @@ int main(int argc, const char **argv) { @autoreleasepool {
         }];
         [NSTimer scheduledTimerWithTimeInterval:3 repeats:NO block:^(NSTimer *timer) { (void)timer; [NSApp terminate:nil]; }];
         [NSApp run]; return 0;
+    }
+    if([command isEqual:@"headphone-gain"] && argc==3) {
+        char *end=NULL;double db=strtod(argv[2],&end);
+        if(end==argv[2] || *end || !isfinite(db) || db>0 || db< -60){fprintf(stderr,"Headphone gain must be -60..0 dB.\n");return 2;}
+        [headphonePreferences() setFloat:(float)db forKey:@"HeadphoneGainDB"];
+        [headphonePreferences() synchronize];
+        printf("U1 extra gain: %.1f dB. 0 disables processing.\n",db);return 0;
     }
     BOOL isDigital = [command isEqual:@"digital"];
     BOOL isMute = [command isEqual:@"mute"], isVolume = [command isEqual:@"volume"];

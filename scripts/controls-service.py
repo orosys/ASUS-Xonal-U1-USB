@@ -25,6 +25,7 @@ if sys.argv[1] == 'uninstall':
     run('launchctl', 'bootout', f'{domain}/{label}', check=False)
     plist.unlink(missing_ok=True)
     (support / 'xonar').unlink(missing_ok=True)
+    shutil.rmtree(support / 'Xonar U1 Controls.app', ignore_errors=True)
     print('Xonar dial service removed. Playback and software volume remain available.')
     sys.exit(0)
 
@@ -32,19 +33,27 @@ run('make', '-C', str(root))
 support.mkdir(parents=True, exist_ok=True)
 plist.parent.mkdir(parents=True, exist_ok=True)
 run('launchctl', 'bootout', f'{domain}/{label}', check=False)
-temporary = support / 'xonar.new'
+bundle = support / 'Xonar U1 Controls.app'
+executable = bundle / 'Contents' / 'MacOS' / 'xonar'
+executable.parent.mkdir(parents=True, exist_ok=True)
+shutil.copy2(root / 'Sources' / 'Info.plist', bundle / 'Contents' / 'Info.plist')
+temporary = executable.with_suffix('.new')
 shutil.copy2(root / 'build' / 'xonar', temporary)
 temporary.chmod(0o755)
-temporary.replace(support / 'xonar')
+temporary.replace(executable)
+run('codesign', '--force', '--sign', '-', '--identifier', label, str(bundle))
+# Retain the previous command-line path for existing shortcuts.
+(support / 'xonar').unlink(missing_ok=True)
+(support / 'xonar').symlink_to(executable)
 config = {
     'Label': label,
-    'ProgramArguments': [str(support / 'xonar'), 'controls'],
+    'ProgramArguments': [str(executable), 'controls'],
     'RunAtLoad': True,
     'KeepAlive': True,
     'ThrottleInterval': 10,
     'ProcessType': 'Interactive',
     'StandardOutPath': '/dev/null',
-    'StandardErrorPath': '/dev/null',
+    'StandardErrorPath': str(support / 'controls.log'),
 }
 with plist.open('wb') as stream:
     plistlib.dump(config, stream)
