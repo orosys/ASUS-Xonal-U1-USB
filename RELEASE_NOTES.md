@@ -1,3 +1,10 @@
+# macOS 0.0.3 · 저장소의 설치본
+
+- 동봉 마이크용 48kHz 모노 입력 `Xonar U1 Mic`를 추가했습니다. `Install-Mic.command`에서 별도로 설치합니다. 관리자 인증과 마이크 권한이 필요합니다.
+- U1 1743의 마이크 하드웨어 증폭, 저역 필터, 음색 보정과 피크 제한을 적용합니다. macOS 27.2.1에서 같은 마이크를 Mac Studio의 외장 마이크 입력과 비교했습니다. 자세한 결과는 패키지의 `Source/docs/microphone-investigation.md`에 있습니다.
+- `Uninstall-Mic.command`에서 사용자별 보정 서비스와 시스템 플러그인을 제거할 수 있습니다. 기본 다이얼 설치 및 제거와 독립적입니다.
+- Windows 11 설치본과 GitHub의 v0.0.1 릴리스는 변경하지 않았습니다.
+
 # v0.0.1 — Experimental / 초기 실험 버전
 
 Xonar U1을 운영체제 기본 USB 오디오 드라이버와 함께 사용하는 최초 배포입니다.

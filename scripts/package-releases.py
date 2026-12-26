@@ -3,6 +3,7 @@
 from pathlib import Path
 import argparse
 import hashlib
+import plistlib
 import zipfile
 
 root = Path(__file__).resolve().parent.parent
@@ -11,7 +12,7 @@ parser.add_argument('--platform', choices=('all', 'mac', 'windows'), default='al
 parser.add_argument('--output-dir', type=Path, default=root)
 args = parser.parse_args()
 args.output_dir.mkdir(parents=True, exist_ok=True)
-notices = ('VERSION', 'THIRD_PARTY_NOTICES.md', 'RELEASE_NOTES.md', 'SECURITY.md')
+notices = ('THIRD_PARTY_NOTICES.md', 'RELEASE_NOTES.md', 'SECURITY.md')
 
 def add(archive, source, name, executable=False):
     source = Path(source)
@@ -24,7 +25,11 @@ def add(archive, source, name, executable=False):
         data = data.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
     archive.writestr(info, data)
 
-def add_notices(archive, prefix):
+def add_notices(archive, prefix, version=None):
+    if version is None:
+        add(archive, root / 'VERSION', prefix + 'VERSION')
+    else:
+        archive.writestr(zipfile.ZipInfo(prefix + 'VERSION'), version + '\n')
     for name in notices:
         add(archive, root / name, prefix + name)
     for source in sorted((root / 'third_party').rglob('*')):
@@ -33,15 +38,22 @@ def add_notices(archive, prefix):
 
 mac = args.output_dir / 'XonarU1-macOS.zip'
 if args.platform in ('all', 'mac'):
+    mac_version = plistlib.loads((root / 'Sources/Info.plist').read_bytes())['CFBundleShortVersionString']
     with zipfile.ZipFile(mac, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         prefix = 'XonarU1-macOS/'
         add(archive, root / 'build/xonar-universal', prefix + 'xonar', True)
         add(archive, root / 'Sources/Info.plist', prefix + 'XonarInfo.plist')
-        for name in ('Install.command', 'Uninstall.command', 'README-Mac.txt'):
+        for name in ('Install.command', 'Uninstall.command', 'README-Mac.txt',
+                     'Install-Mic.command', 'Uninstall-Mic.command', 'MicDriver.command'):
             add(archive, root / 'scripts/macos-release' / name, prefix + name, name.endswith('.command'))
+        bundle = 'XonarU1Mic.driver/Contents/'
+        for name in ('Info.plist', 'MacOS/XonarU1Mic', '_CodeSignature/CodeResources'):
+            add(archive, root / 'build' / bundle / name, prefix + bundle + name, name.startswith('MacOS/'))
         add(archive, root / 'LICENSE', prefix + 'LICENSE')
-        add_notices(archive, prefix)
-        add_notices(archive, prefix + 'Source/')
+        add_notices(archive, prefix, mac_version)
+        add_notices(archive, prefix + 'Source/', mac_version)
+        for name in ('docs/jack-detection-investigation.md', 'docs/microphone-investigation.md'):
+            add(archive, root / name, prefix + 'Source/' + name)
         for name in ('LICENSE', 'Makefile', 'README.md', '.gitignore'):
             add(archive, root / name, prefix + 'Source/' + name)
         for folder in ('Sources', 'tests', 'scripts'):
@@ -74,7 +86,10 @@ if args.platform in ('all', 'windows'):
         add(archive, root / 'LICENSE', 'Source/LICENSE')
 
 checksums = []
-for package in ([mac] if args.platform == 'mac' else [win] if args.platform == 'windows' else [mac, win]):
+# A platform-only build also preserves the other archive in the checksum list.
+for package in (mac, win):
+    if not package.is_file():
+        continue
     with zipfile.ZipFile(package) as archive:
         assert archive.testzip() is None
         assert len(archive.namelist()) == len(set(archive.namelist()))

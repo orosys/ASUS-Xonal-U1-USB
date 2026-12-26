@@ -18,6 +18,13 @@ single-clock device-scoped tap/aggregate architecture described by
 2026 Cole Stanfield (MIT). Its license is included in
 `third_party/licenses/CoreAudioTapKit-LICENSE.txt`. The Swift library is not bundled.
 
+## Virtual microphone design reference
+
+The optional microphone uses an independently implemented Core Audio
+AudioServerPlugIn. The separate hidden audio endpoint design was informed by
+[BlackHole's mirror device documentation](https://github.com/ExistentialAudio/BlackHole#mirror-device).
+No BlackHole source, binaries or artwork are bundled.
+
 ## Windows runtime components
 
 The distributed Windows executables were built using

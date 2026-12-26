@@ -91,6 +91,7 @@ static void setMute(AudioDeviceID d, BOOL enabled) {
     if (value != actual) { fprintf(stderr, "Mute readback mismatch.\n"); exit(1); }
     printf("Xonar mute: %s\n", enabled ? "on" : "off");
 }
+#include "InputControls.h"
 static io_service_t findUSB(void) {
     io_iterator_t iter = 0; io_service_t s, found = 0;
     check(IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iter), "enumerate USB");
@@ -138,6 +139,7 @@ static AudioDeviceID findAudio(io_service_t usb, UInt32 scope, BOOL verbose) {
     }
     free(devices); return found;
 }
+#include "MicBridge.h"
 static void describe(io_service_t s) {
     printf("USB Xonar U1: %04x:%04x location=0x%08x\n", number(s, CFSTR("idVendor")), number(s, CFSTR("idProduct")), number(s, CFSTR("locationID")));
     (void)findAudio(s, kAudioObjectPropertyScopeOutput, YES);
@@ -414,6 +416,16 @@ static void usage(void) {
          "  xonar tone               2-second quiet 440 Hz listening test\n"
          "  xonar use-output         Make Xonar the default playback device\n"
          "  xonar use-input          Make Xonar the default recording device\n"
+         "  xonar mic-boost [on|off]   Inspect/set extra hardware mic gain (1743)\n"
+         "  xonar mic-status          Check the optional virtual input\n"
+         "  xonar use-mic            Select installed Xonar U1 Mic as input\n"
+         "  xonar mic-authorize      Ask for microphone access for the optional bridge\n"
+         "  xonar mic-service        Run the on-demand microphone bridge\n"
+         "  xonar input-status       Read microphone/line input controls\n"
+         "  xonar input-meter [1..60] Measure input peaks (default 10s, no file)\n"
+         "  xonar input-volume 0..100  Set input gain without changing playback\n"
+         "  xonar input-mute on|off  Set input mute only\n"
+         "  xonar input-source mic|line|spdif  Select the U1 input source\n"
          "  xonar volume 0..100      Set and verify output volume\n"
          "  xonar mute on|off        Set and verify output mute\n"
          "  xonar hid-monitor        Log dial/button HID reports for 60 seconds\n"
@@ -450,6 +462,38 @@ int main(int argc, const char **argv) { @autoreleasepool {
         [headphonePreferences() setFloat:(float)db forKey:@"HeadphoneGainDB"];
         [headphonePreferences() synchronize];
         printf("U1 extra gain: %.1f dB. 0 disables processing.\n",db);return 0;
+    }
+    if([@[@"mic-boost",@"mic-status",@"mic-service",@"mic-authorize",@"use-mic"] containsObject:command])
+        return micCommand(command,argc,argv);
+    NSSet *inputCommands=[NSSet setWithArray:@[@"input-status",@"input-meter",@"input-volume",@"input-mute",@"input-source"]];
+    if([inputCommands containsObject:command]) {
+        BOOL meter=[command isEqual:@"input-meter"];
+        BOOL statusOnly=[command isEqual:@"input-status"] || meter;
+        if(meter ? (argc!=2 && argc!=3) : argc!=(statusOnly ? 2 : 3)){usage();return 2;}
+        unsigned meterSeconds=10;
+        if(meter && argc==3) {
+            char *end=NULL;long value=strtol(argv[2],&end,10);
+            if(end==argv[2] || *end || value<1 || value>60){fprintf(stderr,"Input meter duration must be 1..60 seconds.\n");return 2;}
+            meterSeconds=(unsigned)value;
+        }
+        double level=0;UInt32 source=0;
+        if([command isEqual:@"input-volume"]) {
+            char *end=NULL;level=strtod(argv[2],&end);
+            if(end==argv[2] || *end || !isfinite(level) || level<0 || level>100){fprintf(stderr,"Input volume must be 0..100.\n");return 2;}
+        } else if([command isEqual:@"input-mute"]) {
+            if(strcmp(argv[2],"on") && strcmp(argv[2],"off")){usage();return 2;}
+        } else if(!statusOnly) {
+            source=!strcmp(argv[2],"mic") ? 1 : !strcmp(argv[2],"line") ? 2 : !strcmp(argv[2],"spdif") ? 3 : 0;
+            if(!source){usage();return 2;}
+        }
+        io_service_t usb=findUSB();AudioDeviceID device=findAudio(usb,kAudioObjectPropertyScopeInput,NO);IOObjectRelease(usb);
+        if(!device){fprintf(stderr,"No matching U1 input device.\n");return 1;}
+        if([command isEqual:@"input-meter"])inputMeter(device,meterSeconds);
+        else if(statusOnly)inputStatus(device);
+        else if([command isEqual:@"input-volume"])inputVolume(device,(Float32)(level/100));
+        else if([command isEqual:@"input-mute"])inputMute(device,!strcmp(argv[2],"on"));
+        else inputSource(device,source);
+        return 0;
     }
     BOOL isDigital = [command isEqual:@"digital"];
     BOOL isMute = [command isEqual:@"mute"], isVolume = [command isEqual:@"volume"];

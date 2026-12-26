@@ -1,5 +1,6 @@
 /build/
 /diagnostics/
+/.codex-attachments/
 /windows/build-*/
 /windows/dist/
 
